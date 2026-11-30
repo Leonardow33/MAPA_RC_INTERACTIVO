@@ -1247,6 +1247,11 @@
           <th onclick="kamSort('totMes')">Ventas Mes</th>
           <th onclick="kamSort('metaMes')">Meta Mes</th>
           <th onclick="kamSort('pctMes')">% Avance</th>
+          <th onclick="kamSort('pct_pp')">% PozoPower</th>
+          <th onclick="kamSort('pct_go')">% PP GO</th>
+          <th onclick="kamSort('pct_ld')">% LakiDey</th>
+          <th onclick="kamSort('pct_e3')">% SC/E3</th>
+          <th onclick="kamSort('pct_tb')">% Turbito</th>
           <th onclick="kamSort('commFT')">Com. FT T2</th>
           <th onclick="kamSort('commFTT1')">Com. FT T1</th>
           <th onclick="kamSort('commPT')">Com. PT</th>
@@ -2442,8 +2447,42 @@
     const commFT     = Math.round(totales.FT   * commFactor(pctProy));
     const commFTT1   = Math.round(totales.FTT1 * commFactor(pctProy));
     const commPT     = Math.round(totales.PT   * commFactor(pctProy));
-    return { totMes, metaMes, pctMes, pctProy, cn, commFT, commFTT1, commPT, hasMeta: metaDiaria > 0 };
+
+    // Cumplimiento por juego (misma regla que la tienda: meta diaria del juego × 30)
+    const juegos = {};
+    KAM_JUEGOS.forEach(j => { juegos[j.k] = { venta: 0 }; });
+    const enMes = v => {
+      if (String(v.org_code) !== id || !v.fecha) return false;
+      const f = new Date(v.fecha + 'T12:00:00');
+      return f >= mesIni && f <= mesFin;
+    };
+    allRaspes.forEach(v => { if (enMes(v)) juegos.e3.venta += (v.total || 0); });
+    allLoteria.forEach(v => {
+      if (!enMes(v)) return;
+      const tj = v.tipo_juego || '';
+      const k = tj === 'PozoPower' ? 'pp' : (tj === 'PozoPowerGo' || tj === 'Go') ? 'go'
+              : tj === 'LakiDey' ? 'ld' : tj === 'Elige 3' ? 'e3' : tj === 'Turbito' ? 'tb' : null;
+      if (k) juegos[k].venta += (v.total || 0);
+    });
+    const jPct = {};
+    KAM_JUEGOS.forEach(j => {
+      const g = juegos[j.k];
+      g.meta    = Math.round((parseFloat(store[j.campo]) || 0) * 30);
+      g.proy    = hoyDia > 0 && g.venta > 0 ? Math.round(g.venta / hoyDia * 30) : 0;
+      g.pct     = g.meta > 0 ? Math.round(g.venta / g.meta * 100) : null;
+      g.pctProy = g.meta > 0 ? Math.round(g.proy  / g.meta * 100) : null;
+      jPct['pct_' + j.k] = g.pct;
+    });
+    return { totMes, metaMes, pctMes, pctProy, cn, commFT, commFTT1, commPT, hasMeta: metaDiaria > 0, juegos, ...jPct };
   }
+
+  const KAM_JUEGOS = [
+    { k: 'pp', label: 'PozoPower', campo: 'meta_pp' },
+    { k: 'go', label: 'PP GO',     campo: 'meta_ppgo' },
+    { k: 'ld', label: 'LakiDey',   campo: 'meta_lakidey' },
+    { k: 'e3', label: 'SC/E3',     campo: 'meta_sc_e3' },
+    { k: 'tb', label: 'Turbito',   campo: 'meta_turbito' },
+  ];
 
   // ── VISTA SUPERVISORES ───────────────────────────────────────────────────
   let _supViewReady = false;
@@ -2549,9 +2588,15 @@
       const av = a[_kamSort.key] ?? -1, bv = b[_kamSort.key] ?? -1;
       return typeof av === 'string' ? av.localeCompare(bv)*_kamSort.dir : (av-bv)*_kamSort.dir;
     });
+    const pctCls = p => p === null ? '' : p >= 70 ? 'kam-pct-ok' : p >= 50 ? 'kam-pct-mid' : 'kam-pct-low';
     document.getElementById('kam-tbody').innerHTML = rows.map(d => {
       const p = d.pctMes;
-      const cls = p === null ? '' : p >= 70 ? 'kam-pct-ok' : p >= 50 ? 'kam-pct-mid' : 'kam-pct-low';
+      const cls = pctCls(p);
+      const celdasJuego = KAM_JUEGOS.map(j => {
+        const g = d.juegos[j.k];
+        if (g.pct === null) return `<td title="${j.label}: sin meta · venta ${fmtS(g.venta)}" style="color:var(--muted)">—</td>`;
+        return `<td class="kam-pct ${pctCls(g.pct)}" title="${j.label}: ${fmtS(g.venta)} de ${fmtS(g.meta)} · proyectado ${g.pctProy}%">${g.pct}%</td>`;
+      }).join('');
       return `<tr>
         <td>${d.id}</td>
         <td style="max-width:160px;white-space:normal;font-weight:600">${d.nombre}</td>
@@ -2560,6 +2605,7 @@
         <td style="font-variant-numeric:tabular-nums">${fmtS(d.totMes)}</td>
         <td style="font-variant-numeric:tabular-nums">${d.metaMes>0?fmtS(d.metaMes):'—'}</td>
         <td class="kam-pct ${cls}">${p!==null?p+'%':'—'}</td>
+        ${celdasJuego}
         <td style="font-variant-numeric:tabular-nums">${d.commFT>0?fmtS(d.commFT):'—'}</td>
         <td style="font-variant-numeric:tabular-nums">${d.commFTT1>0?fmtS(d.commFTT1):'—'}</td>
         <td style="font-variant-numeric:tabular-nums">${d.commPT>0?fmtS(d.commPT):'—'}</td>
@@ -2580,7 +2626,21 @@
     const rows = _kamData.filter(d => !_kamSupFilter || d.gz === _kamSupFilter)
                          .sort((a,b) => (b.pctMes||0) - (a.pctMes||0));
 
-    const aoa  = [['Código','Nombre','Cluster','Supervisor','Ventas Mes (S/)','Meta Mes (S/)','% Avance','Com. FT T2 (S/)','Com. FT T1 (S/)','Com. PT (S/)']];
+    const pctFmt   = '0%';
+    const moneyFmt = '#,##0';
+    const fmtCol = (ws, c, r0, r1, z) => {
+      for (let r = r0; r <= r1; r++) {
+        const cell = ws[XLSX.utils.encode_cell({ r, c })];
+        if (cell && typeof cell.v === 'number') cell.z = z;
+      }
+    };
+    const pctVal = p => p !== null ? p / 100 : '';
+    const sumaJ  = (k, campo) => rows.reduce((a, d) => a + (d.juegos[k][campo] || 0), 0);
+
+    // ── Hoja 1: resumen por tienda + % de avance por juego ──
+    const aoa = [['Código','Nombre','Cluster','Supervisor','Ventas Mes (S/)','Meta Mes (S/)','% Avance',
+                  ...KAM_JUEGOS.map(j => '% ' + j.label),
+                  'Com. FT T2 (S/)','Com. FT T1 (S/)','Com. PT (S/)']];
     rows.forEach(d => aoa.push([
       d.id,
       d.nombre,
@@ -2588,46 +2648,69 @@
       d.gz || '',
       d.totMes,
       d.metaMes || '',
-      d.pctMes !== null ? d.pctMes / 100 : '',
+      pctVal(d.pctMes),
+      ...KAM_JUEGOS.map(j => pctVal(d.juegos[j.k].pct)),
       d.commFT   || '',
       d.commFTT1 || '',
       d.commPT   || ''
     ]));
+    const totalV = rows.reduce((a,d)=>a+d.totMes,0);
+    const totalM = rows.reduce((a,d)=>a+(d.metaMes||0),0);
+    aoa.push(['','TOTAL','','',totalV,totalM, totalM > 0 ? totalV/totalM : '',
+              ...KAM_JUEGOS.map(j => { const m = sumaJ(j.k,'meta'); return m > 0 ? sumaJ(j.k,'venta')/m : ''; }),
+              '','','']);
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-    // Formato porcentaje en columna G (índice 6)
-    const pctFmt = '0%';
-    const moneyFmt = '#,##0';
-    rows.forEach((_, i) => {
-      const r = i + 2;
-      ['E','F','H','I','J'].forEach(col => {
-        const cell = ws[col + r];
-        if (cell) cell.z = moneyFmt;
-      });
-      const pctCell = ws['G' + r];
-      if (pctCell) pctCell.z = pctFmt;
-    });
-
-    // Ancho de columnas
+    const nJ = KAM_JUEGOS.length, last = aoa.length - 1;
+    [4, 5, 7 + nJ, 8 + nJ, 9 + nJ].forEach(c => fmtCol(ws, c, 1, last, moneyFmt));
+    for (let c = 6; c <= 6 + nJ; c++) fmtCol(ws, c, 1, last, pctFmt);
     ws['!cols'] = [
       {wch:10},{wch:32},{wch:14},{wch:24},
       {wch:16},{wch:16},{wch:11},
+      ...KAM_JUEGOS.map(() => ({wch:13})),
       {wch:14},{wch:14},{wch:14}
     ];
 
-    // Fila de totales
-    const totRow = rows.length + 2;
-    const totalV = rows.reduce((a,d)=>a+d.totMes,0);
-    const totalM = rows.reduce((a,d)=>a+(d.metaMes||0),0);
-    const pctGlob = totalM > 0 ? totalV/totalM : '';
-    XLSX.utils.sheet_add_aoa(ws, [['','TOTAL','','',totalV,totalM,pctGlob,'','','']], { origin: 'A' + totRow });
-    const totPctCell = ws['G' + totRow];
-    if (totPctCell && pctGlob !== '') totPctCell.z = pctFmt;
-    ['E','F'].forEach(col => { const c = ws[col+totRow]; if (c) c.z = moneyFmt; });
+    // ── Hoja 2: detalle por juego (venta, meta, % avance y % proyectado) ──
+    const h1 = ['Código','Nombre','Cluster','Supervisor'];
+    const h2 = ['','','',''];
+    KAM_JUEGOS.forEach(j => {
+      h1.push(j.label, '', '', '');
+      h2.push('Venta (S/)', 'Meta mes (S/)', '% Avance', '% Proyectado');
+    });
+    const aoa2 = [h1, h2];
+    rows.forEach(d => {
+      const fila = [d.id, d.nombre, 'Cluster ' + (CLAB[d.cn]||d.cn), d.gz || ''];
+      KAM_JUEGOS.forEach(j => {
+        const g = d.juegos[j.k];
+        fila.push(Math.round(g.venta), g.meta || '', pctVal(g.pct), pctVal(g.pctProy));
+      });
+      aoa2.push(fila);
+    });
+    const tot2 = ['','TOTAL','',''];
+    KAM_JUEGOS.forEach(j => {
+      const v = sumaJ(j.k,'venta'), m = sumaJ(j.k,'meta'), p = sumaJ(j.k,'proy');
+      tot2.push(Math.round(v), m, m > 0 ? v/m : '', m > 0 ? p/m : '');
+    });
+    aoa2.push(tot2);
+
+    const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+    const last2 = aoa2.length - 1;
+    ws2['!merges'] = [0,1,2,3].map(c => ({ s:{r:0,c}, e:{r:1,c} }))
+      .concat(KAM_JUEGOS.map((_, i) => ({ s:{r:0,c:4+i*4}, e:{r:0,c:7+i*4} })));
+    KAM_JUEGOS.forEach((_, i) => {
+      const c0 = 4 + i*4;
+      fmtCol(ws2, c0,     2, last2, moneyFmt);
+      fmtCol(ws2, c0 + 1, 2, last2, moneyFmt);
+      fmtCol(ws2, c0 + 2, 2, last2, pctFmt);
+      fmtCol(ws2, c0 + 3, 2, last2, pctFmt);
+    });
+    ws2['!cols'] = [{wch:10},{wch:32},{wch:14},{wch:24}]
+      .concat(KAM_JUEGOS.flatMap(() => [{wch:12},{wch:13},{wch:10},{wch:12}]));
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'KAM Cencosud');
+    XLSX.utils.book_append_sheet(wb, ws,  'KAM Cencosud');
+    XLSX.utils.book_append_sheet(wb, ws2, 'Detalle por juego');
     XLSX.writeFile(wb, 'cencosud_kam_' + mes + '.xlsx');
   }
 
