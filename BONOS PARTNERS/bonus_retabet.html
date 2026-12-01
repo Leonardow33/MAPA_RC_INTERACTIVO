@@ -1561,7 +1561,11 @@
       const [puntosData, ventasData, raspesData, loteriaData, lakideyData, turbitoData, ventasPrevData] = await Promise.all([
         loadJSON('../data/puntos.json'),
         loadJSON('../data/' + (isMesPrev ? 'ventas_mes_prev' : 'ventas_mes') + '.json'),
-        loadJSON('../data/' + (isMesPrev ? 'ventas_raspes_prev' : 'ventas_raspes') + '.json'),
+        // Mes anterior: si los raspes aún no pasaron de mes, ese mes sigue en ventas_raspes.json
+        (isMesPrev ? loadJSON('../data/ventas_raspes_prev.json').then(d => {
+          const n = new Date(), ant = new Date(n.getFullYear(), n.getMonth() - 1, 15).toISOString().slice(0, 7);
+          return (d.body || d.ventas || []).some(v => String(v.fecha || '').startsWith(ant)) ? d : loadJSON('../data/ventas_raspes.json');
+        }) : loadJSON('../data/ventas_raspes.json')),
         loadJSON('../data/' + (isMesPrev ? 'ventas_loteria_prev' : 'ventas_loteria') + '.json'),
         loadJSON('../data/' + (isMesPrev ? 'ventas_lakidey_prev' : 'ventas_lakidey') + '.json').catch(() => ({ventas:[]})),
         loadJSON('../data/' + (isMesPrev ? 'ventas_turbito_prev' : 'ventas_turbito') + '.json').catch(() => ({ventas:[]})),
