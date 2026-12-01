@@ -199,6 +199,16 @@ jobs:
                       if new_month and old_month and new_month < old_month:
                           print(f"PROTECCION [{label}]: descarga de {new_month} es anterior al archivo actual ({old_month}) — no se sobreescribe")
                           return True
+                      # Mes ya cerrado en Lima: solo se acepta si el total no baja
+                      # (una fuente congelada o una corrección manual no se pisan)
+                      from datetime import timedelta as _td
+                      mes_lima = (datetime.now(timezone.utc) - _td(hours=5)).strftime("%Y-%m")
+                      if new_month and new_month == old_month and new_month < mes_lima:
+                          s_new = sum((v.get("total") or 0) for v in registros)
+                          s_old = sum((v.get("total") or 0) for v in existing_arr)
+                          if s_new < s_old:
+                              print(f"PROTECCION [{label}]: {new_month} ya cerró y la descarga suma menos ({s_new:,.0f} < {s_old:,.0f}) — no se sobreescribe")
+                              return True
                       if new_month and old_month and new_month > old_month:
                           prev_dest = dest.replace(".json", "_prev.json")
                           _sh.copy2(dest, prev_dest)
@@ -333,6 +343,16 @@ jobs:
                       if new_month and old_month and new_month < old_month:
                           print(f"PROTECCION [{label}]: descarga de {new_month} es anterior al archivo actual ({old_month}) — no se sobreescribe")
                           return True
+                      # Mes ya cerrado en Lima: solo se acepta si el total no baja
+                      # (una fuente congelada o una corrección manual no se pisan)
+                      from datetime import timedelta as _td
+                      mes_lima = (datetime.now(timezone.utc) - _td(hours=5)).strftime("%Y-%m")
+                      if new_month and new_month == old_month and new_month < mes_lima:
+                          s_new = sum((v.get("total") or 0) for v in registros)
+                          s_old = sum((v.get("total") or 0) for v in existing_arr)
+                          if s_new < s_old:
+                              print(f"PROTECCION [{label}]: {new_month} ya cerró y la descarga suma menos ({s_new:,.0f} < {s_old:,.0f}) — no se sobreescribe")
+                              return True
                       if new_month and old_month and new_month > old_month:
                           prev_dest = dest.replace(".json", "_prev.json")
                           shutil.copy2(dest, prev_dest)
