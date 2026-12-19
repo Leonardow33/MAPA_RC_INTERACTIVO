@@ -263,6 +263,12 @@ jobs:
                   "data/ventas_turbito.json",
                   "ventas_turbito"
               ),
+              (
+                  # LakiDey 5/28 (tipo_juego "lakidey-528"): scripts/unir_lakidey.py lo suma a LakiDey
+                  "https://elotgroup2020-my.sharepoint.com/:t:/g/personal/doriant_elotgroup_com/IQAPdAlmfYaWTJ3ksUvWsfaRAbNfDX_vQFtbLVnGAPyaQIE?e=EIGTXr",
+                  "data/ventas_lakidey528.json",
+                  "ventas_lakidey528"
+              ),
           ]
 
           SP_BASE = "https://elotgroup2020-my.sharepoint.com"
@@ -391,8 +397,13 @@ jobs:
 
           if errores:
               print(f"ERRORES en: {errores}")
-              sys.exit(1)
+              if any(e != "ventas_lakidey528" for e in errores):
+                  sys.exit(1)
+              print("  (solo falló LakiDey 5/28: se sigue con el último descargado)")
           PYEOF
+
+      - name: Unir LakiDey 5/28 al LakiDey
+        run: python3 scripts/unir_lakidey.py
 
       - name: Aplicar BI de Tambo a días cerrados (totales, PozoPower, tickets)
         continue-on-error: true
@@ -606,6 +617,7 @@ jobs:
           git add data/ventas_mes.json data/ventas_raspes.json data/ventas_loteria.json data/ventas_lakidey.json data/ventas_turbito.json data/historico_bonos.json
           git add data/tambo_totales.json data/tambo_pozopower.json data/tambo_tickets.json 2>/dev/null || true
           git add data/ventas_mes_prev.json data/ventas_raspes_prev.json data/ventas_loteria_prev.json data/ventas_lakidey_prev.json data/ventas_turbito_prev.json 2>/dev/null || true
+          git add data/ventas_lakidey528.json data/ventas_lakidey528_prev.json 2>/dev/null || true
           git diff --cached --quiet || {
             git commit -m "chore: actualizar ventas_mes.json [skip ci]"
             for i in 1 2 3 4 5; do
