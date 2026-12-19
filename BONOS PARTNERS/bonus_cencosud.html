@@ -688,6 +688,27 @@
       gap: 6px;
     }
 
+    /* LakiDey: el nombre abre el detalle LakiDey / LakiDey 5/28 */
+    .gr-toggle { cursor: pointer; user-select: none; }
+    .gr-toggle:hover { color: #3B9EE8; }
+    .gr-caret { font-size: 10px; color: var(--muted); transition: transform .2s; }
+    .gr-toggle.open .gr-caret { transform: rotate(180deg); }
+    .ld-det {
+      display: none;
+      margin: -4px 0 10px 28px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(59,158,232,.08);
+      border: 1px solid rgba(59,158,232,.25);
+      font-size: 12px;
+    }
+    .ld-det.open { display: block; }
+    .ld-det-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+    .ld-det-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .ld-det-name { flex: 1; font-weight: 600; color: var(--text); }
+    .ld-det-val { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+    .ld-det-pct { width: 40px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
     .gr-logo {
       width: 22px;
       height: 22px;
@@ -1392,7 +1413,7 @@
         </div>
       </div>
       <div class="game-row">
-        <div class="gr-name"><img src="../sources/logos-games/lakidey.png" class="gr-logo" alt="">LakiDey</div>
+        <div class="gr-name gr-toggle" id="ld-toggle" onclick="toggleLdDetalle()" title="Ver LakiDey y LakiDey 5/28"><img src="../sources/logos-games/lakidey.png" class="gr-logo" alt="">LakiDey <span class="gr-caret">▾</span></div>
         <div class="gr-bar-wrap">
           <div class="gr-bar">
             <div class="gr-proj-fill" id="ld-proj-fill"></div>
@@ -1412,6 +1433,7 @@
           <div class="gr-pct" id="ld-pct">—</div>
         </div>
       </div>
+      <div class="ld-det" id="ld-det"></div>
       <div class="game-row">
         <div class="gr-name"><img src="../sources/logos-games/elige3.png" class="gr-logo" alt="">SC/E3</div>
         <div class="gr-bar-wrap">
@@ -1879,6 +1901,7 @@
     const id       = String(store.ID);
     let totHoy = 0, totSem = 0, totMes = 0, ppMes = 0, ldMes = 0, e3Mes = 0, tbMes = 0, goMes = 0;
     let ppHoy = 0, ldHoy = 0, e3Hoy = 0, tbHoy = 0, goHoy = 0;
+    let ld528Mes = 0, ld528Hoy = 0;   // parte LakiDey 5/28 dentro de LakiDey (campo lakidey_528)
 
     ventasSemana.forEach(v => {
       if (String(v.org_code) !== id || !v.fecha || v.tipo_juego !== 'TOTAL') return;
@@ -1909,6 +1932,8 @@
       if ((tj === 'PozoPowerGo' || tj === 'Go')    && v.fecha === hoy) goHoy += amt;
       if (tj === 'Elige 3'                         && v.fecha === hoy) e3Hoy += amt;
       if (tj === 'Turbito'                         && v.fecha === hoy) tbHoy += amt;
+      if (tj === 'LakiDey' && f >= mesIni && f <= mesFin) ld528Mes += (v.lakidey_528 || 0);
+      if (tj === 'LakiDey' && v.fecha === hoy)            ld528Hoy += (v.lakidey_528 || 0);
     });
 
     // ── METAS DESDE PUNTOS.JSON ───────────────────────────────────
@@ -2047,6 +2072,7 @@
     _ds = {
       ppMes, ldMes, e3Mes, tbMes, goMes,
       ppHoy, ldHoy, e3Hoy, tbHoy, goHoy,
+      ld528Mes, ld528Hoy,
       ppProy, ldProy, e3Proy, tbProy, goProy,
       ppPctProy, ldPctProy, e3PctProy, tbPctProy, goPctProy,
       metaPP, metaLD, metaE3, metaTB, metaPPGO,
@@ -2238,6 +2264,7 @@
     document.getElementById('e3-meta').textContent = e3M > 0 ? fmtS(e3M) : '—';
     document.getElementById('tb-meta').textContent = tbM > 0 ? fmtS(tbM) : '—';
     document.getElementById('go-meta').textContent = goM > 0 ? fmtS(goM) : '—';
+    renderLdDetalle(ldV, isDia ? d.ld528Hoy : d.ld528Mes);
     setPct2('pp-pct', ppV, ppM); setPct2('ld-pct', ldV, ldM);
     setPct2('e3-pct', e3V, e3M); setPct2('tb-pct', tbV, tbM);
     setPct2('go-pct', goV, goM);
@@ -2261,6 +2288,29 @@
       if (pl) pl.style.opacity = pv > 0 && !isDia ? '0.85' : '0';
       if (!isDia && pl && pv > 0) pl.style.left = (pv / maxG * 100) + '%';
     });
+  }
+
+  // Detalle de LakiDey: el cuadro muestra la suma; aquí se separa LakiDey y LakiDey 5/28
+  function renderLdDetalle(total, v528) {
+    const el = document.getElementById('ld-det');
+    if (!el) return;
+    v528 = Math.min(v528 || 0, total || 0);
+    const base = Math.max((total || 0) - v528, 0);
+    const pct = n => total > 0 ? Math.round(n / total * 100) + '%' : '—';
+    const fila = (color, nombre, val) => `<div class="ld-det-row">
+        <span class="ld-det-dot" style="background:${color}"></span>
+        <span class="ld-det-name">${nombre}</span>
+        <span class="ld-det-val">${fmtS(val)}</span>
+        <span class="ld-det-pct">${pct(val)}</span>
+      </div>`;
+    el.innerHTML = fila('#3B9EE8', 'LakiDey', base) + fila('#1E5FA8', 'LakiDey 5/28', v528);
+  }
+
+  function toggleLdDetalle() {
+    const det = document.getElementById('ld-det');
+    const open = !det.classList.contains('open');
+    det.classList.toggle('open', open);
+    document.getElementById('ld-toggle').classList.toggle('open', open);
   }
 
   function toggleVistaDia() {
