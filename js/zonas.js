@@ -632,13 +632,34 @@ function proximasPlan(plan, p) {
     return out.join(', ');
 }
 
+// Tienda sin RC: el planificador no la incluye, así que toma el día de la tienda ACTIVA
+// más cercana del RC sugerido que ya tenga ruta (plan por fechas o días en SharePoint)
+function diaSugeridoSinRC(p, rcSug) {
+    if (!rcSug || !p.lat || !p.lng) return COLS_DIA_SUGERIDO.map(() => '');
+    const plan = getPlanZonas();
+    let ref = null, minD = Infinity;
+    allData.forEach(r => {
+        if (r.rc !== rcSug || !r.lat || !r.lng || (r.estado || '').toUpperCase() !== 'ACTIVO') return;
+        const a = PLAN.asignacion(plan, r);
+        if (!(a && plan.rcs[a.rc]) && !(PLAN.diasActuales(r).length && !plan.rcs[r.rc])) return;
+        const d = haversineKm(p.lat, p.lng, r.lat, r.lng);
+        if (d < minD) { minD = d; ref = r; }
+    });
+    if (!ref) return [...COLS_DIA_SUGERIDO.map(() => '').slice(0, -1), `Sin tiendas con ruta de ${rcSug}`];
+    const c = diaSugeridoCols(ref);
+    c[COLS_DIA_SUGERIDO.indexOf('Orden Sugerido')] = '';
+    c[c.length - 1] = `Nuevo: mismo día que ${ref.ID} ${ref.nombre || ''} (${minD.toFixed(2)} km)`;
+    return c;
+}
+
 // DIA 1..6: SharePoint (días de la semana) o slots del ciclo por fechas; los que no tiene, "SIN ASIGNAR"
-function diaSugeridoCols(p) {
+// rcSug: RC sugerido por cercanía, para las tiendas sin RC
+function diaSugeridoCols(p, rcSug) {
     const plan = getPlanZonas();
     const a = PLAN.asignacion(plan, p), cfg = a && plan.rcs[a.rc];
     const act = PLAN.diasActuales(p).sort((x, y) => DIAS_ORDEN.indexOf(x) - DIAS_ORDEN.indexOf(y));
     if (!cfg) {
-        if (!p.rc || p.rc === 'SIN RC') return COLS_DIA_SUGERIDO.map(() => '');
+        if (!p.rc || p.rc === 'SIN RC') return diaSugeridoSinRC(p, rcSug);
         if (plan.rcs[p.rc]) return ['Ciclo (sin plan)', '', ...DIAS_ORDEN.map(() => 'SIN ASIGNAR'), '', '', '', 0, 'Sin plan: inactiva o sin coordenadas'];
         return ['SharePoint', 1, ...DIAS_ORDEN.map((_, i) => act[i] || 'SIN ASIGNAR'), act.join(' - '),
                 proximasPlan(plan, p), '', act.length, act.length ? 'No' : 'Sin día en SharePoint'];
@@ -695,7 +716,7 @@ function descargarSugerenciasRC() {
                 p.ID, p.nombre, p.tipo || '', p.distrito || '', p.zonal_tipo || '',
                 mejor.rc, mejor.rc_codigo || '', mejor.supervisor || '', mejor.capacitador || '',
                 dias, mejor.nombre, parseFloat(minDist.toFixed(2)), p.lat, p.lng,
-                ...diaSugeridoCols(p)
+                ...diaSugeridoCols(p, mejor.rc)
             ]);
         });
 
@@ -813,13 +834,14 @@ function descargarPuntosExcel() {
         const hdrXml  = cols.map(h => `<Cell ss:StyleID="H"><Data ss:Type="String">${esc(h)}</Data></Cell>`).join('');
         const rowsXml = pts.map(p => {
             const dias = (p.dias || []).filter(d => d !== 'SIN RUTA').join(' - ');
+            const rcSug = rcSugerido(p);
             const row  = [
                 p.ID, p.nombre || '', p.tipo || '', p.estado || '',
-                p.rc || '', rcSugerido(p), p.supervisor || '', p.responsable || '',
+                p.rc || '', rcSug, p.supervisor || '', p.responsable || '',
                 p.distrito || '', p.zonal_tipo || '',
                 p.lat, p.lng, dias,
                 esTop300(p) ? 'Sí' : '',
-                ...diaSugeridoCols(p)
+                ...diaSugeridoCols(p, rcSug)
             ];
             return '<Row>' + row.map((v, i) =>
                 `<Cell><Data ss:Type="${numC.has(i) ? 'Number' : 'String'}">${esc(v)}</Data></Cell>`
