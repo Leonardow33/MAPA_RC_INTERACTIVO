@@ -400,12 +400,17 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/ventas_mes.json data/ventas_raspes.json data/ventas_loteria.json data/ventas_lakidey.json data/ventas_turbito.json
-          git add data/ventas_mes_prev.json data/ventas_raspes_prev.json data/ventas_loteria_prev.json data/ventas_lakidey_prev.json data/ventas_turbito_prev.json 2>/dev/null || true
-          git add data/ventas_lakidey528.json data/ventas_lakidey528_prev.json 2>/dev/null || true
+          # Si falta uno de los archivos, git add no agrega ninguno (y el pull --rebase
+          # falla por cambios sin agregar): se agregan uno por uno, solo los que existen
+          for f in data/ventas_mes_prev.json data/ventas_raspes_prev.json data/ventas_loteria_prev.json \
+                   data/ventas_lakidey_prev.json data/ventas_turbito_prev.json \
+                   data/ventas_lakidey528.json data/ventas_lakidey528_prev.json; do
+            [ ! -f "$f" ] || git add "$f"
+          done
           git diff --cached --quiet && echo "Sin cambios." || {
             git commit -m "chore: descarga nocturna fin de mes $(date -u '+%Y-%m-%d') [skip ci]"
             for i in 1 2 3 4 5; do
-              git pull --rebase && git push && break
+              git pull --rebase --autostash && git push && break
               echo "Intento $i fallido, reintentando en $((i*5))s..."
               sleep $((i * 5))
             done
