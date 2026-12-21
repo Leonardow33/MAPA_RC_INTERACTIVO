@@ -647,6 +647,22 @@ function diaSugeridoSinRC(p, rcSug) {
     });
     if (!ref) return [...COLS_DIA_SUGERIDO.map(() => '').slice(0, -1), `Sin tiendas con ruta de ${rcSug}`];
     const c = diaSugeridoCols(ref);
+    // Solo el nombre del día (sin S1/S2 ni RUTA n): el día de la semana de cada una de las
+    // primeras visitas del ciclo de la tienda de referencia; si no hay fechas, se limpia la etiqueta
+    const NOMBRES = ['DOMINGO', 'LUNES', 'MARTES', 'MIÉRCOLES', 'JUEVES', 'VIERNES', 'SÁBADO'];
+    const nVis = +c[COLS_DIA_SUGERIDO.indexOf('Visitas/ciclo')] || 0, set = new Set();
+    for (let k = 0, n = 0; k < 28 && n < nVis; k++) {
+        const f = PLAN.sumarDias(plan.vigente_desde, k);
+        if (PLAN.tipoDia(f) !== 'FERIADO' && PLAN.programadaEn(plan, ref, f)) { set.add(NOMBRES[new Date(f + 'T12:00:00').getDay()]); n++; }
+    }
+    const i1 = COLS_DIA_SUGERIDO.indexOf('DIA 1');
+    if (!set.size) c.slice(i1, i1 + DIAS_ORDEN.length).forEach(e => {
+        const d = DIAS_ORDEN.find(n => String(e).startsWith(n));
+        if (d) set.add(d);
+    });
+    const dias = DIAS_ORDEN.filter(d => set.has(d));
+    DIAS_ORDEN.forEach((_, i) => { c[i1 + i] = dias[i] || 'SIN ASIGNAR'; });
+    c[COLS_DIA_SUGERIDO.indexOf('Días Sugeridos')] = dias.join(' - ');
     c[COLS_DIA_SUGERIDO.indexOf('Orden Sugerido')] = '';
     c[c.length - 1] = `Nuevo: mismo día que ${ref.ID} ${ref.nombre || ''} (${minD.toFixed(2)} km)`;
     return c;
