@@ -64,7 +64,7 @@ Power BI → Power Automate (DAX diario → JSON en SharePoint)
 - **`data/puntos.json`** es el maestro de tiendas: `ID`, `responsable` (partner), `estado` (ACTIVO/INACTIVO/CERRADO), `cluster_bono`, `rc`, `supervisor`, `gz`, `jz`, `lat`, `lng`, y las metas (`meta_diaria`, `meta_pp`, `meta_ppgo`, `meta_lakidey`, `meta_sc_e3`, `meta_turbito`). Las páginas de bonos filtran **solo `estado === 'ACTIVO'`**.
 - Los registros de ventas se cruzan con la tienda así: `String(v.org_code) === String(p.ID)`. Campos: `org_code`, `nombre`, `total`, `tipo_juego`, `fecha`, `partner`.
 - **La clave de nivel superior varía**: `ventas_mes.json` usa `body` y raspes/lotería usan `ventas`. Lee siempre con `data.body || data.ventas || []`.
-- **El total de la tienda sale de `tipo_juego === 'TOTAL'`** en `ventas_mes.json`. No lo calcules sumando juegos.
+- **El total de la tienda sale de `tipo_juego === 'TOTAL'`** en `ventas_mes.json`. No lo calcules sumando juegos. Con Revancha incluida, el `TOTAL` de los días cerrados es igual a la suma de los juegos de los 6 archivos (se verificó el 23-dic-2026: 0 tienda-días descuadrados).
 - **Nombre del juego Go**: es `"Go"` en ventas y `"PozoPowerGo"` en premios/DMS. Acepta ambos.
 - **LakiDey 5/28** (desde el 2-dic-2026): LakiDey se vende en dos juegos, `"LakiDey"` y `"lakidey-528"`, y los dos están dentro del `TOTAL` de la tienda. **Se cuentan como un solo LakiDey** en todo: cuadros por juego, metas (`meta_lakidey`), comisiones Cencosud, Top LakiDey de AT y llaves del bono Tambo. Funciona así:
   - Un flujo aparte de Power Automate deja el 5/28 en `data/ventas_lakidey528.json` (con su `_prev`; si esa descarga falla, el workflow sigue con el último guardado).
@@ -72,6 +72,10 @@ Power BI → Power Automate (DAX diario → JSON en SharePoint)
   - El script se puede correr varias veces: antes de sumar, quita lo de la corrida anterior.
   - Las páginas no leen `ventas_lakidey528.json`: solo leen el LakiDey ya unido.
   - En `bonus_cencosud.html`, al tocar el nombre "LakiDey" del desglose por juego se abre el detalle LakiDey / LakiDey 5/28 (`toggleLdDetalle`, `renderLdDetalle`, datos `ld528Mes`/`ld528Hoy`).
+- **Revancha** (juego nuevo desde el 2-dic-2026, dentro del `TOTAL` de la tienda): un flujo de Power Automate la deja en `data/ventas_revancha.json` (con su `_prev` al cambiar de mes; si la descarga falla, el workflow sigue con el último guardado). Trae un registro con `total: 0` para cada tienda sin venta. **Por ahora, el usuario pidió usarla solo en `bonus_cencosud.html`**:
+  - La página la carga aparte y la **suma a Go**, en el registro de tipo `'Revancha'` dentro de `allLoteria` y aplicando `POS2_MAP`. Cuenta en el cuadro por juego, en la meta y comisión de PP GO y en el % por juego del modo KAM.
+  - Al tocar "Go" se abre el detalle Go / Revancha (`toggleGoDetalle`, `renderGoDetalle`, datos `revMes`/`revHoy`), con el mismo `renderDetalle` que LakiDey.
+  - Las demás páginas **no** la suman a Go. Si se pide en otro partner, se carga igual que en Cencosud o se hace un script como `unir_lakidey.py`.
 - **Unidades**: PozoPower viene en soles; `keys_bonos.json` está en tickets. Usa el campo `tickets` del registro si existe (Tambo, días cerrados); si no, estima con `Math.floor(soles / 5)` (1 ticket = S/5, pero la promo 3x12 hace que esa estimación cuente de menos). LakiDey: S/1 = 1 unidad.
 - **Semana Tambo**: de jueves a miércoles (`juevesDe(fecha)`). Las fechas se parsean como `new Date(fecha + 'T12:00:00')` para evitar desfases de zona horaria.
 - **Semana de los demás partners**: de lunes a domingo, salvo Apuesta Total, que desde el 5-nov-2026 va de jueves a miércoles, como Tambo (ver `bonus_at.html`).
@@ -188,7 +192,6 @@ Este repo es **público** (lo sirve GitHub Pages). Lo que no puede ser público 
 
 ## Pendientes
 
-- **TOTAL mayor que la suma de juegos (desde el 2-dic-2026)**: entre 10 y 18 tiendas por día, sobre todo de Cencosud (y algunas Tambo), tienen un `TOTAL` de S/ 1 a S/ 10 más que la suma de sus juegos, ya con LakiDey 5/28 incluido. El 1-dic cuadraban todas. Puede ser otro juego nuevo que no traen los flujos. Falta revisarlo a fondo.
 - **LakiDey 5/28 en semanas Tambo cerradas**: la semana del 10 al 16-dic (guardada el 17-dic) no incluyó el 5/28 (S/ 369 en 102 tiendas). El usuario decidió dejarla así.
 
 - **Portal Tinbet · historial**: crear un repo privado **aparte** (no `MAPAS_RC_PRIVADO`, porque el token de los socios no debe verlo), por ejemplo `portal-socios-data`, con un token fine-grained solo de ese repo (Contents: Read and write), y cargarlo en el panel admin → "Registro de facturación".
