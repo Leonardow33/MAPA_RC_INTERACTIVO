@@ -688,7 +688,7 @@
       gap: 6px;
     }
 
-    /* LakiDey: el nombre abre el detalle LakiDey / LakiDey 5/28 */
+    /* LakiDey y Go: el nombre abre el detalle LakiDey / LakiDey 5/28 y Go / Revancha */
     .gr-toggle { cursor: pointer; user-select: none; }
     .gr-toggle:hover { color: #3B9EE8; }
     .gr-caret { font-size: 10px; color: var(--muted); transition: transform .2s; }
@@ -703,6 +703,8 @@
       font-size: 12px;
     }
     .ld-det.open { display: block; }
+    .gr-toggle--go:hover { color: #D97706; }
+    .go-det { background: rgba(217,119,6,.08); border-color: rgba(217,119,6,.25); }
     .ld-det-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
     .ld-det-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     .ld-det-name { flex: 1; font-weight: 600; color: var(--text); }
@@ -1477,7 +1479,7 @@
         </div>
       </div>
       <div class="game-row">
-        <div class="gr-name"><img src="../sources/logos-games/pozopower.png" class="gr-logo" alt="">Go</div>
+        <div class="gr-name gr-toggle gr-toggle--go" id="go-toggle" onclick="toggleGoDetalle()" title="Ver Go y Revancha"><img src="../sources/logos-games/pozopower.png" class="gr-logo" alt="">Go <span class="gr-caret">▾</span></div>
         <div class="gr-bar-wrap">
           <div class="gr-bar">
             <div class="gr-proj-fill" id="go-proj-fill"></div>
@@ -1497,6 +1499,7 @@
           <div class="gr-pct" id="go-pct">—</div>
         </div>
       </div>
+      <div class="ld-det go-det" id="go-det"></div>
     </div>
 
     <!-- Commission panel -->
@@ -1780,7 +1783,7 @@
 
   async function init() {
     try {
-      const [puntosData, ventasData, raspesData, loteriaData, lakideyData, turbitoData, ventasPrevData] = await Promise.all([
+      const [puntosData, ventasData, raspesData, loteriaData, lakideyData, turbitoData, ventasPrevData, revanchaData] = await Promise.all([
         loadJSON('../data/puntos.json'),
         loadJSON('../data/' + (isMesPrev ? 'ventas_mes_prev' : 'ventas_mes') + '.json'),
         // Mes anterior: si los raspes aún no pasaron de mes, ese mes sigue en ventas_raspes.json
@@ -1793,6 +1796,8 @@
         loadJSON('../data/' + (isMesPrev ? 'ventas_turbito_prev' : 'ventas_turbito') + '.json').catch(() => ({ventas:[]})),
         // Mes anterior: solo para semanas que cruzan de mes
         isMesPrev ? Promise.resolve({ventas:[]}) : loadJSON('../data/ventas_mes_prev.json').catch(() => ({ventas:[]})),
+        // Revancha (se suma a Go); su _prev existe recién desde que pasa el primer mes
+        loadJSON('../data/' + (isMesPrev ? 'ventas_revancha_prev' : 'ventas_revancha') + '.json').catch(() => ({ventas:[]})),
       ]);
 
       allStores = (Array.isArray(puntosData) ? puntosData : []).filter(p =>
@@ -1808,6 +1813,10 @@
       const _tb = (turbitoData.ventas || turbitoData.body || []).filter(v => (v.partner || '').toUpperCase() === PARTNER);
       if (_ld.length > 0) { allLoteria = allLoteria.filter(v => v.tipo_juego !== 'LakiDey'); allLoteria.push(..._ld); }
       if (_tb.length > 0) { allLoteria = allLoteria.filter(v => v.tipo_juego !== 'Turbito'); allLoteria.push(..._tb); }
+      // Revancha viene en su propio archivo (trae 0 en todas las tiendas sin venta): cuenta dentro de Go
+      allLoteria.push(...(revanchaData.ventas || revanchaData.body || []).filter(v =>
+        (v.partner || '').toUpperCase() === PARTNER && (v.total || 0) !== 0
+      ).map(v => ({ ...v, tipo_juego: 'Revancha' })));
 
       // Ventas del 2do POS se asignan a la tienda principal (pos_code conserva el código original)
       const remapPos2 = v => {
@@ -1902,6 +1911,7 @@
     let totHoy = 0, totSem = 0, totMes = 0, ppMes = 0, ldMes = 0, e3Mes = 0, tbMes = 0, goMes = 0;
     let ppHoy = 0, ldHoy = 0, e3Hoy = 0, tbHoy = 0, goHoy = 0;
     let ld528Mes = 0, ld528Hoy = 0;   // parte LakiDey 5/28 dentro de LakiDey (campo lakidey_528)
+    let revMes = 0, revHoy = 0;       // parte Revancha dentro de Go
 
     ventasSemana.forEach(v => {
       if (String(v.org_code) !== id || !v.fecha || v.tipo_juego !== 'TOTAL') return;
@@ -1934,6 +1944,8 @@
       if (tj === 'Turbito'                         && v.fecha === hoy) tbHoy += amt;
       if (tj === 'LakiDey' && f >= mesIni && f <= mesFin) ld528Mes += (v.lakidey_528 || 0);
       if (tj === 'LakiDey' && v.fecha === hoy)            ld528Hoy += (v.lakidey_528 || 0);
+      if (tj === 'Revancha' && f >= mesIni && f <= mesFin) { goMes += amt; revMes += amt; }
+      if (tj === 'Revancha' && v.fecha === hoy)            { goHoy += amt; revHoy += amt; }
     });
 
     // ── METAS DESDE PUNTOS.JSON ───────────────────────────────────
@@ -2072,7 +2084,7 @@
     _ds = {
       ppMes, ldMes, e3Mes, tbMes, goMes,
       ppHoy, ldHoy, e3Hoy, tbHoy, goHoy,
-      ld528Mes, ld528Hoy,
+      ld528Mes, ld528Hoy, revMes, revHoy,
       ppProy, ldProy, e3Proy, tbProy, goProy,
       ppPctProy, ldPctProy, e3PctProy, tbPctProy, goPctProy,
       metaPP, metaLD, metaE3, metaTB, metaPPGO,
@@ -2265,6 +2277,7 @@
     document.getElementById('tb-meta').textContent = tbM > 0 ? fmtS(tbM) : '—';
     document.getElementById('go-meta').textContent = goM > 0 ? fmtS(goM) : '—';
     renderLdDetalle(ldV, isDia ? d.ld528Hoy : d.ld528Mes);
+    renderGoDetalle(goV, isDia ? d.revHoy : d.revMes);
     setPct2('pp-pct', ppV, ppM); setPct2('ld-pct', ldV, ldM);
     setPct2('e3-pct', e3V, e3M); setPct2('tb-pct', tbV, tbM);
     setPct2('go-pct', goV, goM);
@@ -2290,28 +2303,37 @@
     });
   }
 
-  // Detalle de LakiDey: el cuadro muestra la suma; aquí se separa LakiDey y LakiDey 5/28
-  function renderLdDetalle(total, v528) {
-    const el = document.getElementById('ld-det');
+  // Detalle de un juego que suma otro adicional: el cuadro muestra la suma y aquí se separan
+  // el juego base y el adicional (LakiDey / LakiDey 5/28, Go / Revancha)
+  function renderDetalle(elId, total, extra, base, adicional) {
+    const el = document.getElementById(elId);
     if (!el) return;
-    v528 = Math.min(v528 || 0, total || 0);
-    const base = Math.max((total || 0) - v528, 0);
+    extra = Math.min(extra || 0, total || 0);
+    const vBase = Math.max((total || 0) - extra, 0);
     const pct = n => total > 0 ? Math.round(n / total * 100) + '%' : '—';
-    const fila = (color, nombre, val) => `<div class="ld-det-row">
+    const fila = ([color, nombre], val) => `<div class="ld-det-row">
         <span class="ld-det-dot" style="background:${color}"></span>
         <span class="ld-det-name">${nombre}</span>
         <span class="ld-det-val">${fmtS(val)}</span>
         <span class="ld-det-pct">${pct(val)}</span>
       </div>`;
-    el.innerHTML = fila('#3B9EE8', 'LakiDey', base) + fila('#1E5FA8', 'LakiDey 5/28', v528);
+    el.innerHTML = fila(base, vBase) + fila(adicional, extra);
+  }
+  function renderLdDetalle(total, v528) {
+    renderDetalle('ld-det', total, v528, ['#3B9EE8', 'LakiDey'], ['#1E5FA8', 'LakiDey 5/28']);
+  }
+  function renderGoDetalle(total, vRev) {
+    renderDetalle('go-det', total, vRev, ['#D97706', 'Go'], ['#92400E', 'Revancha']);
   }
 
-  function toggleLdDetalle() {
-    const det = document.getElementById('ld-det');
+  function toggleDetalle(g) {
+    const det = document.getElementById(g + '-det');
     const open = !det.classList.contains('open');
     det.classList.toggle('open', open);
-    document.getElementById('ld-toggle').classList.toggle('open', open);
+    document.getElementById(g + '-toggle').classList.toggle('open', open);
   }
+  function toggleLdDetalle() { toggleDetalle('ld'); }
+  function toggleGoDetalle() { toggleDetalle('go'); }
 
   function toggleVistaDia() {
     vistaMode = vistaMode === 'mes' ? 'dia' : 'mes';
@@ -2514,7 +2536,7 @@
     allLoteria.forEach(v => {
       if (!enMes(v)) return;
       const tj = v.tipo_juego || '';
-      const k = tj === 'PozoPower' ? 'pp' : (tj === 'PozoPowerGo' || tj === 'Go') ? 'go'
+      const k = tj === 'PozoPower' ? 'pp' : (tj === 'PozoPowerGo' || tj === 'Go' || tj === 'Revancha') ? 'go'
               : tj === 'LakiDey' ? 'ld' : tj === 'Elige 3' ? 'e3' : tj === 'Turbito' ? 'tb' : null;
       if (k) juegos[k].venta += (v.total || 0);
     });

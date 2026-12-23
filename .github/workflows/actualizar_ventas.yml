@@ -269,6 +269,12 @@ jobs:
                   "data/ventas_lakidey528.json",
                   "ventas_lakidey528"
               ),
+              (
+                  # Revancha: por ahora solo bonus_cencosud.html la usa (la suma a Go)
+                  "https://elotgroup2020-my.sharepoint.com/:t:/g/personal/doriant_elotgroup_com/IQA4ehCI_gH_RoD89nzCqsyIAeriY52aRIOsD1H7AOe9hns?e=cef4xA",
+                  "data/ventas_revancha.json",
+                  "ventas_revancha"
+              ),
           ]
 
           SP_BASE = "https://elotgroup2020-my.sharepoint.com"
@@ -397,9 +403,9 @@ jobs:
 
           if errores:
               print(f"ERRORES en: {errores}")
-              if any(e != "ventas_lakidey528" for e in errores):
+              if any(e not in ("ventas_lakidey528", "ventas_revancha") for e in errores):
                   sys.exit(1)
-              print("  (solo falló LakiDey 5/28: se sigue con el último descargado)")
+              print("  (solo fallaron LakiDey 5/28 o Revancha: se sigue con el último descargado)")
           PYEOF
 
       - name: Unir LakiDey 5/28 al LakiDey
@@ -620,7 +626,8 @@ jobs:
           for f in data/tambo_totales.json data/tambo_pozopower.json data/tambo_tickets.json \
                    data/ventas_mes_prev.json data/ventas_raspes_prev.json data/ventas_loteria_prev.json \
                    data/ventas_lakidey_prev.json data/ventas_turbito_prev.json \
-                   data/ventas_lakidey528.json data/ventas_lakidey528_prev.json; do
+                   data/ventas_lakidey528.json data/ventas_lakidey528_prev.json \
+                   data/ventas_revancha.json data/ventas_revancha_prev.json; do
             [ ! -f "$f" ] || git add "$f"
           done
           git diff --cached --quiet || {
@@ -645,6 +652,7 @@ jobs:
                       data/ventas_lakidey.json data/ventas_turbito.json \
                       data/ventas_mes_prev.json data/ventas_raspes_prev.json \
                       data/ventas_loteria_prev.json data/ventas_lakidey_prev.json \
+                      data/ventas_revancha.json data/ventas_revancha_prev.json \
                       data/ventas_turbito_prev.json; do
               [ -f "$f" ] && cp "$f" "/tmp/ventas_update/$(basename $f)"
             done
