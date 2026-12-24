@@ -395,6 +395,12 @@ jobs:
         if: steps.check_dia.outputs.es_findemes == 'true' || inputs.forzar
         run: python3 scripts/unir_lakidey.py
 
+      # Si el flujo de ventas_mes se congela (23-dic-2026), completa el TOTAL del día con la suma de juegos
+      - name: Completar TOTAL atrasado con la suma de juegos
+        if: steps.check_dia.outputs.es_findemes == 'true' || inputs.forzar
+        continue-on-error: true
+        run: python3 scripts/completar_total.py
+
       - name: Aplicar BI de Tambo a días cerrados (totales, PozoPower, tickets)
         if: steps.check_dia.outputs.es_findemes == 'true' || inputs.forzar
         continue-on-error: true
