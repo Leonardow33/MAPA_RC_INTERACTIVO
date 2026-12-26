@@ -8,6 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Responde siempre en español. El usuario escribe mensajes cortos, a veces con errores tipográficos: interpreta el contexto técnico.
 
+**Migración a la plataforma oficial (desde el 26-dic-2026)**: la empresa puso una plataforma oficial que hace más o menos lo mismo que este sitio, y al usuario le quitaron los accesos, así que los datos ya no se actualizan.
+- **Todas las páginas muestran un aviso que tapa la pantalla completa y no se puede cerrar**: "Estamos migrando a una plataforma oficial. Los datos de este aplicativo ya no se actualizarán. Por favor, comunícate con tu supervisor y/o jefe directo".
+- El aviso está en `js/aviso_migracion.js`. Cada HTML lo carga justo después de `<head>` (`js/…`, `../js/…` en `BONOS PARTNERS/` y `herramientas/`, o `aviso_migracion.js` en `js/`).
+- Oscurece la página al instante, con `html::after`, para que no se vean cifras viejas mientras carga. Bloquea clics, teclas y scroll, y queda por encima de todo, incluido el login de `visitas.html`.
+- **Para quitarlo en todo el sitio**: `AVISO_MIGRACION_ACTIVO = false` en ese archivo. Una página nueva tiene que llevar la misma línea en su `<head>`.
+
 ## Comandos
 
 No hay build local ni linter. Para probar, abre los HTML con un servidor estático desde la raíz (las páginas hacen `fetch` a `data/*.json` con rutas relativas, por lo que `file://` no funciona):
