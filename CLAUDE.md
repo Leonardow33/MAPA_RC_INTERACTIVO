@@ -13,6 +13,7 @@ Responde siempre en español. El usuario escribe mensajes cortos, a veces con er
 - El aviso está en `js/aviso_migracion.js`. Cada HTML lo carga justo después de `<head>` (`js/…`, `../js/…` en `BONOS PARTNERS/` y `herramientas/`, o `aviso_migracion.js` en `js/`).
 - Oscurece la página al instante, con `html::after`, para que no se vean cifras viejas mientras carga. Bloquea clics, teclas y scroll, y queda por encima de todo, incluido el login de `visitas.html`.
 - **Para quitarlo en todo el sitio**: `AVISO_MIGRACION_ACTIVO = false` en ese archivo. Una página nueva tiene que llevar la misma línea en su `<head>`.
+- **Excepción temporal (30-dic-2026)**: `BONOS PARTNERS/bonus_cencosud.html` **no muestra el aviso**, porque el usuario pidió que se vea como era. La línea del script quedó comentada en su `<head>`; para volver a poner el aviso, se descomenta.
 - **Workflows deshabilitados por ahora (27-dic-2026)**, porque sin los accesos a SharePoint fallarían: `actualizar_ventas.yml`, `findemes_noche.yml`, `snapshot_bonos.yml`, `safety_snapshot_findemes.yml` y `update-sinventa.yml`.
   - Se deshabilitaron en GitHub con `gh workflow disable`, y el YAML no se tocó. Se reactivan con `gh workflow enable <archivo>`.
   - cron-job.org sigue lanzándolos, pero GitHub rechaza un workflow deshabilitado. Lo ideal es pausar también esos trabajos en esa cuenta.
